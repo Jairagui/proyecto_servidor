@@ -30,6 +30,10 @@ export default function Producto() {
 
   if (!producto) return error ? <p className="mensaje error">{error}</p> : <p>Cargando...</p>;
 
+  // lo que se puede comprar es lo que hay en las tallas
+  let disponibles = 0;
+  (producto.stockBySize || []).forEach((t) => (disponibles += t.stock));
+
   return (
       <div className="detalle">
         <div className="foto">Imagen</div>
@@ -39,7 +43,7 @@ export default function Producto() {
           <h1>{producto.name}</h1>
           <p className="nota">{producto.description}</p>
           <p className="precio grande">{formatoPrecio(producto.price)}</p>
-          <p>{producto.stock > 0 ? producto.stock + ' disponibles' : 'Agotado'}</p>
+          <p>{disponibles > 0 ? disponibles + ' disponibles' : 'Agotado'}</p>
 
           {/* botones de tallas, las que no tienen stock salen deshabilitadas */}
           <p>Talla:</p>
@@ -61,11 +65,11 @@ export default function Producto() {
           </div>
           {talla && <p className="nota">{talla.stock} disponibles en talla {talla.size}</p>}
 
-          {producto.stock > 0 && !usuario && (
+          {disponibles > 0 && !usuario && (
               <Link to="/login" className="btn">Inicia sesión para comprar</Link>
           )}
 
-          {producto.stock > 0 && usuario && usuario.role !== 'admin' && (
+          {disponibles > 0 && usuario && usuario.role !== 'admin' && (
               <div className="fila">
                 <input type="number" min="1" max={talla ? talla.stock : 1} value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
                 <button className="btn" onClick={agregar}>Agregar al carrito</button>

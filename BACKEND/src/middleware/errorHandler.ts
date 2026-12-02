@@ -21,6 +21,14 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof mongoose.Error.ValidationError) {
     return res.status(400).json({ error: err.message });
   }
+  // cuando el json del body viene mal escrito
+  if (err instanceof SyntaxError) {
+    return res.status(400).json({ error: 'El JSON del body está mal escrito' });
+  }
+  // dato repetido en un campo unique, ej. el correo
+  if ((err as any).code === 11000) {
+    return res.status(409).json({ error: 'Ese dato ya está registrado' });
+  }
 
   console.error('Error no controlado:', err);
   return res.status(500).json({ error: 'Error interno del servidor' });

@@ -1,22 +1,17 @@
 import bcrypt from 'bcryptjs';
-import jwt, { SignOptions } from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
 import { User } from '../models/user.model';
 import { HttpError } from '../utils/httpError';
 
-type UserLike = { _id: unknown; name: string; email: string; role?: string | null };
+// lo que regresamos del usuario, sin la contraseña
+function toPublicUser(u: any) {
+  return { id: String(u._id), name: u.name, email: u.email, role: u.role };
+}
 
-const toPublicUser = (u: UserLike) => ({
-  id: String(u._id),
-  name: u.name,
-  email: u.email,
-  role: u.role ?? 'customer',
-});
-
-const signToken = (u: UserLike) =>
-    jwt.sign({ id: String(u._id), role: u.role ?? 'customer' }, env.JWT_SECRET, {
-      expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
-    });
+function signToken(u: any) {
+  return jwt.sign({ id: String(u._id), role: u.role }, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN as any });
+}
 
 export async function register(data: { name: string; email: string; password: string }) {
   const email = data.email.toLowerCase();
@@ -43,7 +38,7 @@ export async function getUserById(id: string) {
   return toPublicUser(user);
 }
 
-// Administración de usuarios (solo admin)
+// Administración de usuarios solo admin
 
 export async function listUsers() {
   const users = await User.find();

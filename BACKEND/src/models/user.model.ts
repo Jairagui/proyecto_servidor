@@ -1,7 +1,6 @@
 import { Schema, model } from 'mongoose';
 
-export const ROLES = ['customer', 'admin'] as const;
-export type Role = (typeof ROLES)[number];
+export type Role = 'customer' | 'admin';
 
 const userSchema = new Schema({
   name: { type: String, required: [true, 'El nombre es obligatorio'], trim: true },
@@ -13,9 +12,9 @@ const userSchema = new Schema({
     trim: true,
     match: [/.+@.+\..+/, 'El correo no tiene un formato válido'],
   },
-  // select: false evita que el hash salga en las consultas
+  // select false evita que el hash salga en las consultas
   password: { type: String, required: true, select: false },
-  role: { type: String, enum: ROLES, default: 'customer' },
+  role: { type: String, enum: ['customer', 'admin'], default: 'customer' },
   joinedAt: { type: Date, default: Date.now },
 });
 

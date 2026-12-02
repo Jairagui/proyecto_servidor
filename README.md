@@ -1,82 +1,144 @@
-# E-commerce Platform — Backend 
+# VÉNORA - Backend
 
-API REST de una tienda de ropa en línea hecha con **Node.js + Express 5 + TypeScript**, persistencia en **MongoDB (Mongoose)** y autenticación con **JWT**.
+API de una tienda de ropa en línea. Está hecha con Node.js, Express 5 y TypeScript, usa MongoDB con Mongoose y el login es con JWT.
 
-## Features funcionales (Entregable 1)
-1. **Autenticación de usuarios** — registro, login y perfil (`/api/users`).
-2. **Catálogo de productos** — listar, ver detalle y crear (`/api/products`).
-3. **Pedidos** — crear pedido con total calculado en el servidor e historial (`/api/orders`).
+## Features
 
-## Features nuevas (Entregable 2)
-4. **Roles y administración** — el admin crea, edita y borra productos, ve los usuarios, cambia roles y ve todos los pedidos.
-5. **Búsqueda y filtros** — buscar productos por nombre y filtrar por talla, precio y existencias.
+Entregable 1:
+1. Usuarios: registro, login y ver tu perfil.
+2. Catálogo: ver todos los productos y el detalle de cada uno.
+3. Pedidos: crear un pedido (el total lo calcula el servidor) y ver tu historial.
 
-## Estructura
+Entregable 2:
+4. Roles: el admin crea, edita y borra productos, ve los usuarios, les cambia el rol y ve todos los pedidos.
+5. Búsqueda y filtros: buscar por nombre y filtrar por talla, precio y existencias.
+6. Stock por talla: el admin pone cuántas piezas hay de cada talla y el cliente escoge la talla al comprar.
+
+## Carpetas
 
 ```
 BACKEND/
   src/
-    config/        variables de entorno (validadas con zod) y conexión a MongoDB
-    models/        User, Product, Order (Mongoose)
-    services/      lógica de negocio
-    controllers/   validación de entrada (zod) y respuesta HTTP
-    routes/        endpoints y control de acceso por ruta
-    middleware/    authenticate (JWT) y manejo de errores
-    utils/ types/  utilidades y tipos
-  requests.http    peticiones de ejemplo (extensión REST Client de VS Code)
+    config/        variables del .env y conexión a MongoDB
+    models/        User, Product y Order
+    services/      la lógica de cada cosa
+    controllers/   validan lo que llega (con zod) y responden
+    routes/        las rutas y quién puede usarlas
+    middleware/    revisar el token, revisar el rol y manejar errores
+    seed.ts        crea el admin y productos de ejemplo
+  requests.http    pruebas de todos los endpoints (extensión REST Client de VS Code)
+FRONTEND/          página en React + Vite (ver su README)
 ```
 
-Flujo de capas: `Route → Controller → Service → Model → MongoDB`.
+Una petición pasa por: ruta → controller → service → modelo → MongoDB.
 
-## Requisitos
-- Node.js 20+
-- Docker Desktop (para MongoDB local) o una cuenta de MongoDB Atlas
+## Cómo correrlo
 
-## Instalación y ejecución
+Necesitas Node 20 o más y Docker Desktop (o una base en MongoDB Atlas).
 
 ```bash
 cd BACKEND
 npm install
-cp .env.example .env        # completa contraseñas y JWT_SECRET
-docker compose up -d        # levanta MongoDB (puerto 27017)
-npm run seed                # crea el admin (admin@tienda.com / admin123) y productos de ejemplo
-npm run dev                 # http://localhost:3000
+cp .env.example .env     # llenar contraseñas, JWT_SECRET y el admin del seed
+docker compose up -d     # levanta MongoDB
+npm run seed             # crea el admin y productos de ejemplo
+npm run dev              # http://localhost:3000
 ```
 
-Comprueba que funciona: `GET http://localhost:3000/api/health` → `{ "status": "ok" }`.
+Para ver que jala: `GET http://localhost:3000/api/health` regresa `{ "status": "ok" }`.
 
-| Comando | Qué hace |
-|---|---|
-| `npm run dev` | Servidor con recarga automática |
-| `npm run build && npm start` | Compila a `dist/` y ejecuta |
-| `npm run typecheck` | Verifica tipos |
-| `docker compose down` | Detiene MongoDB (los datos se conservan) |
+Otros comandos:
+- `npm run typecheck` revisa los tipos.
+- `npm run build` y `npm start` compilan y corren la versión de `dist/`.
+- `docker compose down` apaga Mongo (los datos se quedan). Con `down -v` se borran.
+
+Mongo tiene que correr como replica set porque los pedidos usan transacciones, y Mongo solo deja usar transacciones así. El `docker-compose.yml` ya lo levanta como replica set y Atlas ya viene así. Si te conectas a un Mongo normal, el server no arranca y te dice por qué.
+
+### Admin del seed
+
+El correo y la contraseña del admin se ponen en el `.env` (`SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`), no están en el código. La contraseña tiene que tener mínimo 12 caracteres con mayúscula, minúscula, número y símbolo, si no el seed no corre. Tampoco corre con `NODE_ENV=production` y nunca imprime la contraseña.
+
+Si el admin ya existe, el seed le cambia la contraseña por la del `.env`. Así se puede cambiar la credencial si alguien llegó a usar la de ejemplo vieja (`admin@tienda.com`).
 
 ## Endpoints
 
-| Método | Endpoint | Acceso |
+Las rutas con token llevan el header `Authorization: Bearer <token>`.
+
+| Método | Ruta | Quién | Status |
+|---|---|---|---|
+| GET | /api/health | Todos | 200 |
+| POST | /api/users | Todos | 201, 400, 409 correo repetido |
+| POST | /api/users/login | Todos | 200, 400, 401 credenciales incorrectas |
+| GET | /api/users/me | Con token | 200, 401 |
+| GET | /api/users | Admin | 200, 401, 403 |
+| PATCH | /api/users/:id/role | Admin | 200, 400, 401, 403, 404 |
+| GET | /api/products | Todos | 200, 400 |
+| GET | /api/products/:id | Todos | 200, 400, 404 |
+| POST | /api/products | Admin | 201, 400, 401, 403 |
+| PUT | /api/products/:id | Admin | 200, 400, 401, 403, 404 |
+| DELETE | /api/products/:id | Admin | 200, 400, 401, 403, 404 |
+| POST | /api/orders | Con token | 201, 400, 401, 404, 409 sin stock |
+| GET | /api/orders/my-orders | Con token | 200, 401 |
+| GET | /api/orders | Admin | 200, 401, 403 |
+
+Filtros de `GET /api/products` (todos opcionales): `search` (máximo 50 caracteres), `size`, `minPrice`, `maxPrice`, `inStock=true` y `sort=price_asc` o `price_desc`.
+
+Los errores siempre regresan `{ "error": "mensaje" }`. Si es error de validación también trae `details` con el campo y qué estuvo mal.
+
+### 401 y 403
+
+- 401: no sabemos quién eres. No mandaste token, o está mal o ya expiró. También el login con contraseña incorrecta.
+- 403: sí sabemos quién eres pero tu rol no tiene permiso.
+
+| Caso | Status | Respuesta |
 |---|---|---|
-| GET | `/api/health` | Público |
-| POST | `/api/users` | Público |
-| POST | `/api/users/login` | Público |
-| GET | `/api/users/me` | JWT |
-| GET | `/api/products` | Público |
-| GET | `/api/products/:id` | Público |
-| POST | `/api/products` | Admin |
-| POST | `/api/orders` | JWT |
-| GET | `/api/orders/my-orders` | JWT |
-| PUT | `/api/products/:id` | Admin |
-| DELETE | `/api/products/:id` | Admin |
-| GET | `/api/users` | Admin |
-| PATCH | `/api/users/:id/role` | Admin |
-| GET | `/api/orders` | Admin |
+| Sin token | 401 | `{ "error": "Falta el token de autenticación" }` |
+| Token mal o expirado | 401 | `{ "error": "Token inválido o expirado" }` |
+| Customer en una ruta de admin | 403 | `{ "error": "No tienes permisos para esta operación" }` |
 
-Filtros de `GET /api/products` (todos opcionales): `search`, `size`, `minPrice`, `maxPrice`, `inStock=true`, `sort=price_asc` o `price_desc`.
+Las pruebas de esto son la A.1, A.2 y A.3 del `requests.http`.
 
-La documentación completa (request, response y códigos HTTP) está en el PDF del Entregable 1.
-Autenticación: header `Authorization: Bearer <token>`.
+### Ejemplos de body
+
+Crear producto (`POST /api/products`). Las tallas que se pueden usar son XS, S, M, L, XL y U (unitalla). Las tallas no pueden sumar más que el `stock` y no se pueden repetir.
+
+```json
+{
+  "name": "Hoodie",
+  "description": "Hoodie azul marino",
+  "price": 899,
+  "stock": 5,
+  "stockBySize": [
+    { "size": "M", "stock": 3 },
+    { "size": "L", "stock": 2 }
+  ]
+}
+```
+
+En `PUT /api/products/:id` puedes mandar solo lo que quieras cambiar.
+
+Crear pedido (`POST /api/orders`):
+
+```json
+{
+  "items": [
+    { "_id": "id del producto", "size": "M", "quantity": 2 }
+  ]
+}
+```
 
 ## Roles
-- **customer** (por defecto al registrarse): ver catálogo, comprar, ver sus pedidos, editar/borrar su cuenta.
-- **admin** (se crea con `npm run seed`): además gestiona productos y lista usuarios.
 
+- customer: es el rol de todos los que se registran. Puede ver el catálogo, comprar y ver sus pedidos.
+- admin: se crea con el seed. Además maneja los productos, ve los usuarios, les cambia el rol y ve todos los pedidos. No se puede quitar el rol a sí mismo.
+
+## Cosas que decidimos
+
+Pedidos y stock:
+- Si en un pedido viene el mismo producto y talla en varias líneas, se suman antes de revisar el stock.
+- El stock solo se resta si alcanza, en el mismo update. Así dos compras al mismo tiempo no dejan el stock en negativo.
+- Todo el pedido va en una transacción. Si algo falla no se descuenta nada y no se crea el pedido.
+
+Quitar el admin: las rutas de admin revisan el rol en la base de datos y no el que viene en el token. Si le quitas el admin a alguien, ya no puede hacer cosas de admin aunque su token siga vigente. En el front el menú se actualiza hasta que recarga la página.
+
+Búsqueda: lo que escribes se busca tal cual, o sea que `.` busca un punto y no "cualquier letra". Tiene máximo 50 caracteres. Si el catálogo creciera mucho habría que usar un índice de texto de Mongo.

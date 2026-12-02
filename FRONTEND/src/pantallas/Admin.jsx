@@ -29,11 +29,14 @@ const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'U'];
 // tallas guarda las que estan marcadas con su cantidad, ej. { M: '3', L: '2' }
 const formVacio = { name: '', description: '', price: '', stock: '', tallas: {} };
 
+const ESTADOS = ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado'];
+
 function AdminProductos() {
   const [productos, setProductos] = useState([]);
   const [form, setForm] = useState(formVacio);
   const [editandoId, setEditandoId] = useState(null);
   const [panelAbierto, setPanelAbierto] = useState(false);
+  const [foto, setFoto] = useState(null);
   const [mensaje, setMensaje] = useState('');
   const [error, setError] = useState('');
 
@@ -48,6 +51,7 @@ function AdminProductos() {
   function nuevo() {
     setEditandoId(null);
     setForm(formVacio);
+    setFoto(null);
     setError('');
     setPanelAbierto(true);
   }
@@ -58,6 +62,7 @@ function AdminProductos() {
     (p.stockBySize || []).forEach((t) => (tallas[t.size] = t.stock));
     setEditandoId(p._id);
     setForm({ name: p.name, description: p.description || '', price: p.price, stock: p.stock, tallas: tallas });
+    setFoto(null);
     setError('');
     setPanelAbierto(true);
   }
@@ -95,13 +100,16 @@ function AdminProductos() {
     };
 
     try {
+      let producto;
       if (editandoId) {
-        await api.editarProducto(editandoId, datos);
+        producto = await api.editarProducto(editandoId, datos);
         setMensaje('Producto actualizado');
       } else {
-        await api.crearProducto(datos);
+        producto = await api.crearProducto(datos);
         setMensaje('Producto agregado');
       }
+      // si escogio una foto la subimos ya que el producto existe
+      if (foto) await api.subirImagen(producto._id, foto);
       setPanelAbierto(false);
       cargar();
     } catch (err) {
@@ -128,7 +136,7 @@ function AdminProductos() {
         <div className="grid">
           {productos.map((p) => (
               <div key={p._id} className="tarjeta">
-                <div className="foto">Imagen</div>
+                <div className="foto">{p.imageUrl ? <img src={p.imageUrl} alt={p.name} /> : 'Imagen'}</div>
                 <h3>{p.name}</h3>
                 <p className="tallas">{(p.stockBySize || []).map((t) => t.size + ': ' + t.stock).join(' · ')}</p>
                 <p className="precio">{api.formatoPrecio(p.price)}</p>
@@ -177,6 +185,9 @@ function AdminProductos() {
                 <p className={asignadas > Number(form.stock || 0) ? 'mensaje error' : 'nota'}>
                   Asignadas: {asignadas} de {form.stock || 0}
                 </p>
+
+                <label>Foto (jpg, png o webp, máximo 2 MB)</label>
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFoto(e.target.files[0])} />
 
                 {error && <p className="mensaje error">{error}</p>}
 
@@ -254,13 +265,30 @@ function AdminUsuarios() {
 
 function AdminPedidos() {
   const [pedidos, setPedidos] = useState([]);
+  const [error, setError] = useState('');
+
+  function cargar() {
+    api.todosLosPedidos().then((data) => setPedidos(data));
+  }
 
   useEffect(() => {
-    api.todosLosPedidos().then((data) => setPedidos(data));
+    cargar();
   }, []);
+
+  async function cambiarEstado(p, status) {
+    setError('');
+    if (status === 'cancelado' && !confirm('¿Cancelar el pedido? Las piezas regresan al stock')) return;
+    try {
+      await api.cambiarEstado(p._id, status);
+    } catch (err) {
+      setError(err.message);
+    }
+    cargar();
+  }
 
   return (
       <div>
+        {error && <p className="mensaje error">{error}</p>}
         {pedidos.length === 0 && <p className="mensaje">Todavía no hay pedidos.</p>}
         {pedidos.map((p) => (
             <div key={p._id} className="panel pedido">
@@ -277,6 +305,12 @@ function AdminPedidos() {
                     </li>
                 ))}
               </ul>
+              {/* un pedido cancelado ya no se puede cambiar */}
+              <select value={p.status} disabled={p.status === 'cancelado'} onChange={(e) => cambiarEstado(p, e.target.value)}>
+                {ESTADOS.map((e) => (
+                    <option key={e} value={e}>{e}</option>
+                ))}
+              </select>
             </div>
         ))}
       </div>

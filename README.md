@@ -14,17 +14,22 @@ Entregable 2:
 5. Búsqueda y filtros: buscar por nombre y filtrar por talla, precio y existencias.
 6. Stock por talla: el admin pone cuántas piezas hay de cada talla y el cliente escoge la talla al comprar.
 
+Entregable 3:
+7. Estados del pedido: pendiente, pagado, enviado, entregado y cancelado. El admin los cambia y si cancela un pedido las piezas regresan al stock.
+8. Fotos de productos: el admin sube la foto desde su panel y se guarda en Cloudinary.
+9. Mi perfil: el cliente puede cambiar su nombre y correo, o borrar su cuenta.
+
 ## Carpetas
 
 ```
 BACKEND/
   src/
-    config/        variables del .env y conexión a MongoDB
+    config/        variables del .env, conexión a MongoDB y Cloudinary
     models/        User, Product y Order
     services/      la lógica de cada cosa
     controllers/   validan lo que llega (con zod) y responden
     routes/        las rutas y quién puede usarlas
-    middleware/    revisar el token, revisar el rol y manejar errores
+    middleware/    revisar el token, revisar el rol, subir fotos y manejar errores
     seed.ts        crea el admin y productos de ejemplo
   requests.http    pruebas de todos los endpoints (extensión REST Client de VS Code)
 FRONTEND/          página en React + Vite (ver su README)
@@ -34,12 +39,12 @@ Una petición pasa por: ruta → controller → service → modelo → MongoDB.
 
 ## Cómo correrlo
 
-Necesitas Node 20 o más y Docker Desktop (o una base en MongoDB Atlas).
+Necesitas Node 20 o más, Docker Desktop (o una base en MongoDB Atlas) y una cuenta gratis de Cloudinary para las fotos.
 
 ```bash
 cd BACKEND
 npm install
-cp .env.example .env     # llenar contraseñas, JWT_SECRET y el admin del seed
+cp .env.example .env     # llenar contraseñas, JWT_SECRET, el admin del seed y Cloudinary
 docker compose up -d     # levanta MongoDB
 npm run seed             # crea el admin y productos de ejemplo
 npm run dev              # http://localhost:3000
@@ -53,6 +58,13 @@ Otros comandos:
 - `docker compose down` apaga Mongo (los datos se quedan). Con `down -v` se borran.
 
 Mongo tiene que correr como replica set porque los pedidos usan transacciones, y Mongo solo deja usar transacciones así. El `docker-compose.yml` ya lo levanta como replica set y Atlas ya viene así. Si te conectas a un Mongo normal, el server no arranca y te dice por qué.
+
+### Cloudinary
+
+Las fotos de los productos se guardan en Cloudinary. Para configurarlo:
+1. Crea una cuenta gratis en cloudinary.com (no pide tarjeta).
+2. En el dashboard copia `Cloud name`, `API key` y `API secret`.
+3. Pégalos en tu `.env` en `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`.
 
 ### Admin del seed
 
@@ -70,6 +82,8 @@ Las rutas con token llevan el header `Authorization: Bearer <token>`.
 | POST | /api/users | Todos | 201, 400, 409 correo repetido |
 | POST | /api/users/login | Todos | 200, 400, 401 credenciales incorrectas |
 | GET | /api/users/me | Con token | 200, 401 |
+| PUT | /api/users/me | Con token | 200, 400, 401, 409 correo repetido |
+| DELETE | /api/users/me | Con token | 200, 400 si eres admin, 401 |
 | GET | /api/users | Admin | 200, 401, 403 |
 | PATCH | /api/users/:id/role | Admin | 200, 400, 401, 403, 404 |
 | GET | /api/products | Todos | 200, 400 |
@@ -77,9 +91,11 @@ Las rutas con token llevan el header `Authorization: Bearer <token>`.
 | POST | /api/products | Admin | 201, 400, 401, 403 |
 | PUT | /api/products/:id | Admin | 200, 400, 401, 403, 404 |
 | DELETE | /api/products/:id | Admin | 200, 400, 401, 403, 404 |
+| POST | /api/products/:id/image | Admin | 200, 400, 401, 403, 404 |
 | POST | /api/orders | Con token | 201, 400, 401, 404, 409 sin stock |
 | GET | /api/orders/my-orders | Con token | 200, 401 |
 | GET | /api/orders | Admin | 200, 401, 403 |
+| PATCH | /api/orders/:id/status | Admin | 200, 400, 401, 403, 404 |
 
 Filtros de `GET /api/products` (todos opcionales): `search` (máximo 50 caracteres), `size`, `minPrice`, `maxPrice`, `inStock=true` y `sort=price_asc` o `price_desc`.
 
@@ -127,10 +143,26 @@ Crear pedido (`POST /api/orders`):
 }
 ```
 
+Cambiar estado de un pedido (`PATCH /api/orders/:id/status`). Puede ser pendiente, pagado, enviado, entregado o cancelado:
+
+```json
+{ "status": "enviado" }
+```
+
+Subir foto (`POST /api/products/:id/image`): se manda como `multipart/form-data` con el archivo en el campo `image`. Solo jpg, png o webp de máximo 2 MB. La foto se sube a Cloudinary y el link queda en `imageUrl`.
+
+Editar perfil (`PUT /api/users/me`), los dos son opcionales:
+
+```json
+{ "name": "Carlos Z", "email": "carlos@example.com" }
+```
+
+Para probar la subida de foto en el `requests.http` pon cualquier imagen jpg en la carpeta `BACKEND` con el nombre `prueba.jpg`.
+
 ## Roles
 
-- customer: es el rol de todos los que se registran. Puede ver el catálogo, comprar y ver sus pedidos.
-- admin: se crea con el seed. Además maneja los productos, ve los usuarios, les cambia el rol y ve todos los pedidos. No se puede quitar el rol a sí mismo.
+- customer: es el rol de todos los que se registran. Puede ver el catálogo, comprar, ver sus pedidos y cambiar o borrar su cuenta.
+- admin: se crea con el seed. Además maneja los productos y sus fotos, ve los usuarios, les cambia el rol y ve todos los pedidos y les cambia el estado. No se puede quitar el rol a sí mismo ni borrar su cuenta.
 
 ## Cosas que decidimos
 
@@ -142,3 +174,9 @@ Pedidos y stock:
 Quitar el admin: las rutas de admin revisan el rol en la base de datos y no el que viene en el token. Si le quitas el admin a alguien, ya no puede hacer cosas de admin aunque su token siga vigente. En el front el menú se actualiza hasta que recarga la página.
 
 Búsqueda: lo que escribes se busca tal cual, o sea que `.` busca un punto y no "cualquier letra". Tiene máximo 50 caracteres. Si el catálogo creciera mucho habría que usar un índice de texto de Mongo.
+
+Estados del pedido: todo pedido empieza en pendiente. Un pedido cancelado ya no se puede cambiar y uno entregado ya no se puede cancelar. Al cancelar, las piezas regresan a su talla dentro de una transacción, así si dos admins lo cancelan al mismo tiempo el stock solo se regresa una vez.
+
+Fotos: no las guardamos en el servidor porque al subirlo a la nube (por ejemplo Render) los archivos se borran cada que se reinicia. Por eso van a Cloudinary, que tiene plan gratis. La foto pasa por el backend (ahí revisamos que sea imagen y que pese menos de 2 MB) y de ahí se manda a Cloudinary en la carpeta `venora`. En el producto guardamos el link (`imageUrl`) y el id de Cloudinary (`imageId`) para poder borrarla cuando se cambia la foto o se borra el producto. Si faltan los datos de Cloudinary en el `.env`, el resto de la API funciona igual y solo subir fotos da error.
+
+Borrar cuenta: los pedidos del cliente se quedan para el historial de la tienda y en el panel del admin salen como "Usuario eliminado". En cada petición con token revisamos que el usuario siga existiendo, así el token de una cuenta borrada ya no sirve.

@@ -38,6 +38,25 @@ export async function getUserById(id: string) {
   return toPublicUser(user);
 }
 
+// el usuario cambia su nombre o su correo
+export async function updateMe(id: string, data: { name?: string; email?: string }) {
+  if (data.email) {
+    data.email = data.email.toLowerCase();
+    const otro = await User.findOne({ email: data.email, _id: { $ne: id } });
+    if (otro) throw HttpError.conflict('Ese correo ya lo usa otra cuenta');
+  }
+
+  const user = await User.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+  if (!user) throw HttpError.notFound('Usuario no encontrado');
+  return toPublicUser(user);
+}
+
+// el cliente borra su cuenta, sus pedidos se quedan para el historial de la tienda
+export async function deleteMe(id: string, role: string) {
+  if (role === 'admin') throw HttpError.badRequest('El admin no puede borrar su cuenta');
+  await User.findByIdAndDelete(id);
+}
+
 // Administración de usuarios solo admin
 
 export async function listUsers() {

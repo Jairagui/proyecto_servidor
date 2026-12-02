@@ -8,6 +8,7 @@ import Login from './pantallas/Login';
 import Registro from './pantallas/Registro';
 import MisPedidos from './pantallas/MisPedidos';
 import Admin from './pantallas/Admin';
+import Perfil from './pantallas/Perfil';
 import { useApp } from './context/AppContext';
 
 // si no hay sesion te manda al login, y si la pantalla es de admin revisa el rol
@@ -24,20 +25,21 @@ function RutaPrivada({ children, soloAdmin }) {
 // aqui estan todas las pantallas de la pagina
 export default function App() {
   return (
-    <>
-      <Navbar />
-      <CarritoPanel />
-      <main className="contenedor">
-        <Routes>
-          <Route path="/" element={<Inicio />} />
-          <Route path="/catalogo" element={<Catalogo />} />
-          <Route path="/producto/:id" element={<Producto />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/registro" element={<Registro />} />
-          <Route path="/mis-pedidos" element={<RutaPrivada><MisPedidos /></RutaPrivada>} />
-          <Route path="/admin" element={<RutaPrivada soloAdmin><Admin /></RutaPrivada>} />
-        </Routes>
-      </main>
-    </>
+      <>
+        <Navbar />
+        <CarritoPanel />
+        <main className="contenedor">
+          <Routes>
+            <Route path="/" element={<Inicio />} />
+            <Route path="/catalogo" element={<Catalogo />} />
+            <Route path="/producto/:id" element={<Producto />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/registro" element={<Registro />} />
+            <Route path="/mis-pedidos" element={<RutaPrivada><MisPedidos /></RutaPrivada>} />
+            <Route path="/admin" element={<RutaPrivada soloAdmin><Admin /></RutaPrivada>} />
+            <Route path="/perfil" element={<RutaPrivada><Perfil /></RutaPrivada>} />
+          </Routes>
+        </main>
+      </>
   );
 }

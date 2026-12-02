@@ -7,6 +7,10 @@ const schema = z.object({
   MONGO_URI: z.string().min(1, 'es obligatorio'),
   JWT_SECRET: z.string().min(16, 'debe tener al menos 16 caracteres'),
   JWT_EXPIRES_IN: z.string().default('7d'),
+  // cuenta de cloudinary para las fotos de los productos
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
 });
 
 const parsed = schema.safeParse(process.env);

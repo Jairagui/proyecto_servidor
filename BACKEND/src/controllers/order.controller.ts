@@ -14,6 +14,12 @@ const createSchema = z.object({
         .min(1, 'No hay productos en el pedido'),
 });
 
+const statusSchema = z.object({
+    status: z.enum(['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado'], {
+        message: 'El estado tiene que ser pendiente, pagado, enviado, entregado o cancelado',
+    }),
+});
+
 export async function create(req: Request, res: Response) {
     const { items } = createSchema.parse(req.body);
     const order = await orderService.createOrder(req.user!.id, items);
@@ -26,4 +32,10 @@ export async function myOrders(req: Request, res: Response) {
 
 export async function listAll(_req: Request, res: Response) {
     res.json(await orderService.getAllOrders());
+}
+
+export async function changeStatus(req: Request, res: Response) {
+    const { status } = statusSchema.parse(req.body);
+    const order = await orderService.changeStatus(req.params.id as string, status);
+    res.json({ message: 'Estado actualizado', order });
 }

@@ -8,6 +8,11 @@ const registerSchema = z.object({
   password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres'),
 });
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
+// para editar el perfil los dos son opcionales
+const updateSchema = z.object({
+  name: z.string().trim().min(1, 'El nombre es obligatorio').optional(),
+  email: z.string().trim().email('El correo no tiene un formato válido').optional(),
+});
 const roleSchema = z.object({ role: z.enum(['customer', 'admin']) });
 
 export async function register(req: Request, res: Response) {
@@ -23,6 +28,16 @@ export async function login(req: Request, res: Response) {
 
 export async function me(req: Request, res: Response) {
   res.json(await authService.getUserById(req.user!.id));
+}
+
+export async function updateMe(req: Request, res: Response) {
+  const user = await authService.updateMe(req.user!.id, updateSchema.parse(req.body));
+  res.json({ message: 'Perfil actualizado', user });
+}
+
+export async function deleteMe(req: Request, res: Response) {
+  await authService.deleteMe(req.user!.id, req.user!.role);
+  res.json({ message: 'Cuenta eliminada' });
 }
 
 export async function list(_req: Request, res: Response) {

@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
 import mongoose from 'mongoose';
+import multer from 'multer';
 import { HttpError } from '../utils/httpError';
 
 export function notFoundHandler(req: Request, res: Response) {
@@ -21,11 +22,16 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
   if (err instanceof mongoose.Error.ValidationError) {
     return res.status(400).json({ error: err.message });
   }
+  // errores al subir la imagen
+  if (err instanceof multer.MulterError) {
+    const mensaje = err.code === 'LIMIT_FILE_SIZE' ? 'La imagen no puede pesar más de 2 MB' : err.message;
+    return res.status(400).json({ error: mensaje });
+  }
   // cuando el json del body viene mal escrito
   if (err instanceof SyntaxError) {
     return res.status(400).json({ error: 'El JSON del body está mal escrito' });
   }
-  // dato repetido en un campo unique, ej. el correo
+  // dato repetido en un campo unique ej el correo
   if ((err as any).code === 11000) {
     return res.status(409).json({ error: 'Ese dato ya está registrado' });
   }

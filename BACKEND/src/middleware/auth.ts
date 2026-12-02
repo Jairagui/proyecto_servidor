@@ -7,7 +7,9 @@ import { User, type Role } from '../models/user.model';
 interface TokenPayload { id: string; role: Role }
 
 // 401 si no hay token o esta mal, 403 si no tiene permiso
-export function authenticate(req: Request, _res: Response, next: NextFunction) {
+// el usuario y su rol los sacamos de la bd y no del token
+// asi si le quitan el admin o borra su cuenta, su token ya no sirve para eso
+export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) throw HttpError.unauthorized('Falta el token de autenticación');
 
@@ -18,23 +20,17 @@ export function authenticate(req: Request, _res: Response, next: NextFunction) {
     throw HttpError.unauthorized('Token inválido o expirado');
   }
 
-  req.user = { id: payload.id, role: payload.role };
+  const user = await User.findById(payload.id);
+  if (!user) throw HttpError.unauthorized('El usuario del token ya no existe');
+
+  req.user = { id: String(user._id), role: user.role as Role };
   next();
 }
 
-// el rol lo checamos en la bd y no en el token
-// asi si le quitan el admin a alguien ya no puede aunque su token siga
 export function authorize(...roles: Role[]) {
-  return async (req: Request, _res: Response, next: NextFunction) => {
+  return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) throw HttpError.unauthorized('Falta el token de autenticación');
-
-    const user = await User.findById(req.user.id);
-    if (!user) throw HttpError.unauthorized('El usuario del token ya no existe');
-
-    const rolActual = user.role as Role;
-    if (!roles.includes(rolActual)) throw HttpError.forbidden();
-
-    req.user.role = rolActual;
+    if (!roles.includes(req.user.role)) throw HttpError.forbidden();
     next();
   };
 }

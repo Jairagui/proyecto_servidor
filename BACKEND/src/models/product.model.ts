@@ -17,6 +17,8 @@ const productSchema = new Schema({
     size: { type: [String], required: true },
     stockBySize: { type: [tallaSchema], default: [] },
     imageUrl: { type: String },
+    // id de la foto en cloudinary, sirve para borrarla
+    imageId: { type: String },
     createdAt: { type: Date, default: Date.now },
 });
 

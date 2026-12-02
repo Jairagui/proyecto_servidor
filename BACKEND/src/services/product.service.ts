@@ -1,6 +1,8 @@
 import { Types } from 'mongoose';
 import { Product } from '../models/product.model';
 import { HttpError } from '../utils/httpError';
+import cloudinary from '../config/cloudinary';
+import { env } from '../config/env';
 
 interface Talla {
   size: string;
@@ -33,6 +35,11 @@ function revisarTallas(stock: number, tallas: Talla[]) {
   if (suma > stock) {
     throw HttpError.badRequest(`La suma de las tallas (${suma}) no puede pasar del stock total (${stock})`);
   }
+}
+
+// borra una foto de cloudinary, si falla no pasa nada
+function borrarFoto(imageId?: string | null) {
+  if (imageId) cloudinary.uploader.destroy(imageId).catch(() => {});
 }
 
 // escapa los caracteres especiales para que se busque el texto tal cual
@@ -107,4 +114,28 @@ export async function deleteProduct(id: string) {
   if (!Types.ObjectId.isValid(id)) throw HttpError.badRequest('Id de producto inválido');
   const product = await Product.findByIdAndDelete(id);
   if (!product) throw HttpError.notFound('Producto no encontrado');
+  borrarFoto(product.imageId);
+}
+
+// sube la foto a cloudinary, guarda el link y borra la que tenia antes
+export async function setImage(id: string, archivo: Express.Multer.File) {
+  if (!Types.ObjectId.isValid(id)) throw HttpError.badRequest('Id de producto inválido');
+  const product = await Product.findById(id);
+  if (!product) throw HttpError.notFound('Producto no encontrado');
+
+  if (!env.CLOUDINARY_CLOUD_NAME) throw new HttpError(500, 'Falta poner los datos de Cloudinary en el .env');
+
+  // cloudinary recibe la imagen como texto en base64
+  const base64 = 'data:' + archivo.mimetype + ';base64,' + archivo.buffer.toString('base64');
+  let foto;
+  try {
+    foto = await cloudinary.uploader.upload(base64, { folder: 'venora' });
+  } catch {
+    throw new HttpError(502, 'No se pudo subir la imagen a Cloudinary');
+  }
+
+  borrarFoto(product.imageId);
+  product.imageUrl = foto.secure_url;
+  product.imageId = foto.public_id;
+  return product.save();
 }

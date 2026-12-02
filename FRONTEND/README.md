@@ -4,7 +4,7 @@ Página sencilla en React + Vite que usa la API del backend.
 
 ## Cómo correrlo
 
-El backend tiene que estar corriendo en `http://localhost:3000` (ver el README de la raíz).
+El backend tiene que estar corriendo en `http://localhost:3000` ver el README de la raíz.
 
 ```bash
 cd FRONTEND
@@ -24,13 +24,13 @@ Para entrar como admin usa el correo y contraseña que pusiste en el `.env` del 
 | `/catalogo` | Catálogo con filtros | Todos |
 | `/producto/:id` | Detalle de la prenda, escoger talla y agregar al carrito | Todos |
 | `/login`, `/registro` | Iniciar sesión y crear cuenta | Todos |
-| `/mis-pedidos` | Tus pedidos | Con sesión |
-| `/admin` | Productos (con stock por talla), usuarios y pedidos | Solo admin |
+| `/mis-pedidos` | Tus pedidos y en qué estado van | Con sesión |
+| `/perfil` | Cambiar tu nombre y correo, o borrar tu cuenta | Con sesión |
+| `/admin` | Productos (con stock por talla y foto), usuarios y pedidos (con su estado) | Solo admin |
 
 ## Carpetas
 
 ```
-public/imagenes/  aquí van a ir las fotos de los productos (todavía no hay)
 src/
   api.js          todas las llamadas al backend
   context/        sesión y carrito
@@ -40,3 +40,5 @@ src/
 ```
 
 El carrito se abre con el botón de arriba cuando ya iniciaste sesión. Cada producto va en el carrito con su talla.
+
+Las fotos de los productos las sube el admin y el backend las guarda en Cloudinary. Si un producto no tiene foto sale un cuadro que dice "Imagen".

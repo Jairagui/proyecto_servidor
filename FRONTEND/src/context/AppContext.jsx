@@ -74,7 +74,7 @@ export function AppProvider({ children }) {
   return (
       <AppContext.Provider
           value={{
-            usuario, cargando, iniciarSesion, registrarse, cerrarSesion,
+            usuario, setUsuario, cargando, iniciarSesion, registrarse, cerrarSesion,
             carrito, setCarrito, carritoAbierto, setCarritoAbierto,
             agregarAlCarrito, cambiarCantidad, quitarDelCarrito,
           }}

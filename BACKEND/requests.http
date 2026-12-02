@@ -272,6 +272,126 @@ Content-Type: application/json
 GET {{baseUrl}}/users
 Authorization: Bearer {{carlosAdminToken}}
 
-### 7.1 admin borra el producto (200)
+### 7.1 carlos compra 1 en L (201) - quedan stock 7 y L 3
+# @name pedido
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [ { "_id": "{{productId}}", "size": "L", "quantity": 1 } ]
+}
+
+###
+@orderId = {{pedido.response.body.order._id}}
+
+### 7.2 customer cambia el estado (403)
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "status": "enviado" }
+
+### 7.3 estado que no existe (400)
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "status": "perdido" }
+
+### 7.4 admin lo marca como enviado (200)
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "status": "enviado" }
+
+### 7.5 admin lo cancela (200) - se regresa la pieza a la L
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "status": "cancelado" }
+
+### 7.6 el stock regreso a 8 y L 4 (200)
+GET {{baseUrl}}/products/{{productId}}
+
+### 7.7 cambiar un pedido cancelado (400)
+PATCH {{baseUrl}}/orders/{{orderId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "status": "pagado" }
+
+### 8.1 subir foto (200) - pon cualquier imagen jpg en la carpeta BACKEND con el nombre prueba.jpg
+POST {{baseUrl}}/products/{{productId}}/image
+Authorization: Bearer {{adminToken}}
+Content-Type: multipart/form-data; boundary=foto
+
+--foto
+Content-Disposition: form-data; name="image"; filename="prueba.jpg"
+Content-Type: image/jpeg
+
+< ./prueba.jpg
+--foto--
+
+### 8.2 subir algo que no es imagen (400)
+POST {{baseUrl}}/products/{{productId}}/image
+Authorization: Bearer {{adminToken}}
+Content-Type: multipart/form-data; boundary=foto
+
+--foto
+Content-Disposition: form-data; name="image"; filename="notas.txt"
+Content-Type: text/plain
+
+hola
+--foto--
+
+### 8.3 customer sube foto (403)
+POST {{baseUrl}}/products/{{productId}}/image
+Authorization: Bearer {{token}}
+Content-Type: multipart/form-data; boundary=foto
+
+--foto
+Content-Disposition: form-data; name="image"; filename="prueba.jpg"
+Content-Type: image/jpeg
+
+< ./prueba.jpg
+--foto--
+
+### 9.1 admin borra el producto (200)
 DELETE {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{adminToken}}
+
+### 10.1 carlos cambia su nombre (200)
+PUT {{baseUrl}}/users/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "name": "Carlos Z" }
+
+### 10.2 carlos pone el correo de otra cuenta (409)
+PUT {{baseUrl}}/users/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "email": "{{$dotenv SEED_ADMIN_EMAIL}}" }
+
+### 10.3 correo mal escrito (400)
+PUT {{baseUrl}}/users/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "email": "carlos" }
+
+### 10.4 el admin no puede borrar su cuenta (400)
+DELETE {{baseUrl}}/users/me
+Authorization: Bearer {{adminToken}}
+
+### 10.5 carlos borra su cuenta (200)
+DELETE {{baseUrl}}/users/me
+Authorization: Bearer {{token}}
+
+### 10.6 carlos usa su token despues de borrar la cuenta (401)
+GET {{baseUrl}}/users/me
+Authorization: Bearer {{token}}

@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import * as productService from '../services/product.service';
+import { HttpError } from '../utils/httpError';
 
 const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'U'] as const;
 
@@ -9,7 +10,7 @@ const productSchema = z.object({
   description: z.string().optional(),
   price: z.coerce.number().min(0, 'El precio no puede ser negativo'),
   stock: z.coerce.number().int().min(0, 'El stock no puede ser negativo'),
-  // cada talla con su cantidad, ej. [{ "size": "M", "stock": 3 }]
+  // cada talla con su cantidad, [{ "size": "M", "stock": 3 }]
   stockBySize: z
       .array(
           z.object({
@@ -52,4 +53,9 @@ export async function update(req: Request, res: Response) {
 export async function remove(req: Request, res: Response) {
   await productService.deleteProduct(req.params.id as string);
   res.json({ message: 'Producto eliminado' });
+}
+
+export async function uploadImage(req: Request, res: Response) {
+  if (!req.file) throw HttpError.badRequest('Falta la imagen (campo image)');
+  res.json(await productService.setImage(req.params.id as string, req.file));
 }

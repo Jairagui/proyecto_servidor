@@ -60,3 +60,34 @@ export const getUserOrders = (userId: string) => Order.find({ userId }).sort({ c
 
 // Todos los pedidos de la tienda con el nombre y correo del cliente solo admin
 export const getAllOrders = () => Order.find().sort({ createdAt: -1 }).populate('userId', 'name email');
+
+// el admin cambia el estado del pedido
+// si lo cancela se regresa el stock a cada talla
+export async function changeStatus(id: string, status: string) {
+  if (!Types.ObjectId.isValid(id)) throw HttpError.badRequest('Id de pedido inválido');
+
+  return mongoose.connection.transaction(async (session) => {
+    const order = await Order.findById(id).session(session);
+    if (!order) throw HttpError.notFound('Pedido no encontrado');
+    if (order.status === 'cancelado') throw HttpError.badRequest('El pedido ya está cancelado, ya no se puede cambiar');
+    if (status === 'cancelado' && order.status === 'entregado') {
+      throw HttpError.badRequest('No se puede cancelar un pedido que ya se entregó');
+    }
+
+    order.set({ status });
+    await order.save({ session });
+
+    if (status === 'cancelado') {
+      for (const item of order.items) {
+        // si el producto ya se borro no hay a donde regresarlo
+        await Product.updateOne(
+            { _id: item._id, 'stockBySize.size': item.size },
+            { $inc: { stock: item.quantity, 'stockBySize.$.stock': item.quantity } },
+            { session },
+        );
+      }
+    }
+
+    return order;
+  });
+}

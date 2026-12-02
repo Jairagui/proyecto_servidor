@@ -36,7 +36,9 @@ export default function Producto() {
 
   return (
       <div className="detalle">
-        <div className="foto">Imagen</div>
+        <div className="foto">
+          {producto.imageUrl ? <img src={producto.imageUrl} alt={producto.name} /> : 'Imagen'}
+        </div>
 
         <div>
           <Link to="/catalogo" className="nota">Volver al catálogo</Link>

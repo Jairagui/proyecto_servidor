@@ -1,44 +1,42 @@
-# VÉNORA — Frontend
+# VÉNORA - Frontend
 
-Frontend sencillo en **React + Vite** que consume la API del backend.
+Página sencilla en React + Vite que usa la API del backend.
 
 ## Cómo correrlo
 
-Primero el backend tiene que estar corriendo en `http://localhost:3000` (ver el README principal).
+El backend tiene que estar corriendo en `http://localhost:3000` (ver el README de la raíz).
 
 ```bash
 cd FRONTEND
 npm install
-npm run dev        # http://localhost:5173
+npm run dev     # http://localhost:5173
 ```
 
-Vite manda las peticiones de `/api` al backend, así que no hay que configurar nada más.
+Vite le manda las peticiones de `/api` al backend, no hay que configurar nada más.
 
-Usuario admin (lo crea `npm run seed` en el backend): `admin@tienda.com` / `admin123`
+Para entrar como admin usa el correo y contraseña que pusiste en el `.env` del backend (`SEED_ADMIN_EMAIL` y `SEED_ADMIN_PASSWORD`) y corre antes `npm run seed`.
 
 ## Pantallas
 
 | Ruta | Qué hace | Quién |
 |---|---|---|
 | `/` | Inicio con carrusel de productos | Todos |
-| `/catalogo` | Catálogo con filtros (nombre, talla, precio, existencias, orden) | Todos |
-| `/producto/:id` | Detalle de la prenda y agregar al carrito | Todos |
+| `/catalogo` | Catálogo con filtros | Todos |
+| `/producto/:id` | Detalle de la prenda, escoger talla y agregar al carrito | Todos |
 | `/login`, `/registro` | Iniciar sesión y crear cuenta | Todos |
-| `/mis-pedidos` | Historial de pedidos | Con sesión |
-| `/admin` | Productos, usuarios y pedidos | Solo admin |
+| `/mis-pedidos` | Tus pedidos | Con sesión |
+| `/admin` | Productos (con stock por talla), usuarios y pedidos | Solo admin |
 
-## Estructura
+## Carpetas
 
 ```
 public/imagenes/  aquí van a ir las fotos de los productos (todavía no hay)
 src/
   api.js          todas las llamadas al backend
-  context/        sesión y carrito (AppContext)
-  componentes/    barra de arriba, tarjeta de producto y panel del carrito
-  pantallas/      una por cada pantalla de la página
-  index.css       estilos (blanco y negro)
+  context/        sesión y carrito
+  componentes/    barra de arriba, tarjeta de producto y carrito
+  pantallas/      una por cada pantalla
+  index.css       estilos
 ```
 
-El carrito es un panel que se abre con el botón del carrito de arriba cuando ya iniciaste sesión.
-
-Solo hay un `index.html` porque React cambia de pantalla sin recargar la página. Las pantallas están en `src/pantallas` y las rutas en `src/App.jsx`.
+El carrito se abre con el botón de arriba cuando ya iniciaste sesión. Cada producto va en el carrito con su talla.

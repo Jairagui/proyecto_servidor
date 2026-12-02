@@ -18,8 +18,8 @@ export default function CarritoPanel() {
   async function confirmar() {
     setError('');
     try {
-      // al backend solo le mandamos el id y la cantidad de cada producto
-      const items = carrito.map((i) => ({ _id: i._id, quantity: i.cantidad }));
+      // al backend solo le mandamos el id, la talla y la cantidad de cada producto
+      const items = carrito.map((i) => ({ _id: i._id, size: i.talla, quantity: i.cantidad }));
       await crearPedido(items);
       setCarrito([]);
       setCarritoAbierto(false);
@@ -31,45 +31,45 @@ export default function CarritoPanel() {
   }
 
   return (
-    <>
-      <div className="fondo-oscuro" onClick={() => setCarritoAbierto(false)} />
-      <div className="panel-lateral">
-        <div className="titulo-seccion">
-          <h2>Tu carrito</h2>
-          <button className="icono-boton" onClick={() => setCarritoAbierto(false)}>✕</button>
-        </div>
-
-        {carrito.length === 0 && <p className="nota">Tu carrito está vacío</p>}
-
-        {carrito.map((i) => (
-          <div key={i._id} className="carrito-item">
-            <div>
-              <p><strong>{i.name}</strong></p>
-              <p className="nota">{formatoPrecio(i.price)}</p>
-              <div className="cantidad">
-                <button onClick={() => cambiarCantidad(i._id, i.cantidad - 1)}>−</button>
-                <span>{i.cantidad}</span>
-                <button onClick={() => cambiarCantidad(i._id, i.cantidad + 1)}>+</button>
-              </div>
-            </div>
-            <div className="derecha">
-              <strong>{formatoPrecio(i.price * i.cantidad)}</strong>
-              <button className="btn-link" onClick={() => quitarDelCarrito(i._id)}>Quitar</button>
-            </div>
+      <>
+        <div className="fondo-oscuro" onClick={() => setCarritoAbierto(false)} />
+        <div className="panel-lateral">
+          <div className="titulo-seccion">
+            <h2>Tu carrito</h2>
+            <button className="icono-boton" onClick={() => setCarritoAbierto(false)}>✕</button>
           </div>
-        ))}
 
-        {carrito.length > 0 && (
-          <>
-            <div className="fila-total">
-              <span>Subtotal</span>
-              <strong>{formatoPrecio(subtotal)}</strong>
-            </div>
-            {error && <p className="mensaje error">{error}</p>}
-            <button className="btn" onClick={confirmar}>Confirmar pedido</button>
-          </>
-        )}
-      </div>
-    </>
+          {carrito.length === 0 && <p className="nota">Tu carrito está vacío</p>}
+
+          {carrito.map((i) => (
+              <div key={i._id + i.talla} className="carrito-item">
+                <div>
+                  <p><strong>{i.name}</strong></p>
+                  <p className="nota">Talla {i.talla} · {formatoPrecio(i.price)}</p>
+                  <div className="cantidad">
+                    <button onClick={() => cambiarCantidad(i._id, i.talla, i.cantidad - 1)}>−</button>
+                    <span>{i.cantidad}</span>
+                    <button onClick={() => cambiarCantidad(i._id, i.talla, i.cantidad + 1)}>+</button>
+                  </div>
+                </div>
+                <div className="derecha">
+                  <strong>{formatoPrecio(i.price * i.cantidad)}</strong>
+                  <button className="btn-link" onClick={() => quitarDelCarrito(i._id, i.talla)}>Quitar</button>
+                </div>
+              </div>
+          ))}
+
+          {carrito.length > 0 && (
+              <>
+                <div className="fila-total">
+                  <span>Subtotal</span>
+                  <strong>{formatoPrecio(subtotal)}</strong>
+                </div>
+                {error && <p className="mensaje error">{error}</p>}
+                <button className="btn" onClick={confirmar}>Confirmar pedido</button>
+              </>
+          )}
+        </div>
+      </>
   );
 }

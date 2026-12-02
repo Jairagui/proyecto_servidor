@@ -14,16 +14,16 @@ const toPublicUser = (u: UserLike) => ({
 });
 
 const signToken = (u: UserLike) =>
-  jwt.sign({ id: String(u._id), role: u.role ?? 'customer' }, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
-  });
+    jwt.sign({ id: String(u._id), role: u.role ?? 'customer' }, env.JWT_SECRET, {
+      expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'],
+    });
 
 export async function register(data: { name: string; email: string; password: string }) {
   const email = data.email.toLowerCase();
-  if (await User.exists({ email })) throw HttpError.badRequest('Correo ya registrado');
+  if (await User.exists({ email })) throw HttpError.conflict('Correo ya registrado');
 
   const password = await bcrypt.hash(data.password, 10);
-  // El rol nunca viene del request: todo registro público es "customer".
+  // El rol nunca viene del request  todo registro público es customer
   const user = await User.create({ name: data.name, email, password, role: 'customer' });
   return { user: toPublicUser(user), token: signToken(user) };
 }
@@ -32,7 +32,7 @@ export async function login(email: string, password: string) {
   const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
   // Mismo mensaje si el correo no existe o la contraseña falla.
   if (!user || !(await bcrypt.compare(password, user.password))) {
-    throw HttpError.badRequest('Credenciales incorrectas');
+    throw HttpError.unauthorized('Credenciales incorrectas');
   }
   return { user: toPublicUser(user), token: signToken(user) };
 }
@@ -43,7 +43,7 @@ export async function getUserById(id: string) {
   return toPublicUser(user);
 }
 
-// ---- Administración de usuarios (solo admin) ----
+// Administración de usuarios (solo admin)
 
 export async function listUsers() {
   const users = await User.find();
@@ -51,7 +51,7 @@ export async function listUsers() {
 }
 
 export async function changeRole(adminId: string, userId: string, role: string) {
-  // Un admin no puede cambiarse su propio rol, para no dejar la tienda sin administrador
+  // Un admin no puede cambiarse su propio rol  para no dejar la tienda sin administrador
   if (adminId === userId) throw HttpError.badRequest('No puedes cambiar tu propio rol');
 
   const user = await User.findByIdAndUpdate(userId, { role }, { new: true });

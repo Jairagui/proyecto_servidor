@@ -1,10 +1,11 @@
-
 @baseUrl = http://localhost:3000/api
 
-//Estado del servicio
+# correr en orden, el admin se lee del .env
+
+### health (200)
 GET {{baseUrl}}/health
 
-### 1.1 Registrar usuario  (201)
+### 1.1 registro (201)
 # @name register
 POST {{baseUrl}}/users
 Content-Type: application/json
@@ -15,7 +16,7 @@ Content-Type: application/json
   "password": "secreto123"
 }
 
-### 1.2 Registrar con correo repetido (400)
+### 1.2 correo repetido (409)
 POST {{baseUrl}}/users
 Content-Type: application/json
 
@@ -25,7 +26,7 @@ Content-Type: application/json
   "password": "secreto123"
 }
 
-### 1.3 Login  (200)
+### 1.3 login (200)
 # @name login
 POST {{baseUrl}}/users/login
 Content-Type: application/json
@@ -35,7 +36,7 @@ Content-Type: application/json
   "password": "secreto123"
 }
 
-### 1.4 Login con contraseña incorrecta (400)
+### 1.4 contraseña mal (401)
 POST {{baseUrl}}/users/login
 Content-Type: application/json
 
@@ -47,27 +48,38 @@ Content-Type: application/json
 ###
 @token = {{login.response.body.token}}
 
-### 1.5 Perfil con token (200)
+### 1.5 mi perfil (200)
 GET {{baseUrl}}/users/me
 Authorization: Bearer {{token}}
 
-### 1.6 Perfil sin token (401)
-GET {{baseUrl}}/users/me
-
-### 1.7 Login como admin (200)
+### 1.6 login admin (200)
 # @name adminLogin
 POST {{baseUrl}}/users/login
 Content-Type: application/json
 
 {
-  "email": "admin@tienda.com",
-  "password": "admin123"
+  "email": "{{$dotenv SEED_ADMIN_EMAIL}}",
+  "password": "{{$dotenv SEED_ADMIN_PASSWORD}}"
 }
 
 ###
 @adminToken = {{adminLogin.response.body.token}}
 
-### 2.1 Crear producto (201)  copia el _id de la respuesta
+### A.1 sin token (401)
+# { "error": "Falta el token de autenticación" }
+GET {{baseUrl}}/users/me
+
+### A.2 token invalido (401)
+# { "error": "Token inválido o expirado" }
+GET {{baseUrl}}/users/me
+Authorization: Bearer esto-no-es-un-token
+
+### A.3 customer en ruta de admin (403)
+# { "error": "No tienes permisos para esta operación" }
+GET {{baseUrl}}/users
+Authorization: Bearer {{token}}
+
+### 2.1 crear producto, stock 5 con M 3 y L 2 (201)
 # @name createProduct
 POST {{baseUrl}}/products
 Authorization: Bearer {{adminToken}}
@@ -78,111 +90,188 @@ Content-Type: application/json
   "description": "Hoodie azul marino",
   "price": 899,
   "stock": 5,
-  "size": ["M", "L"]
+  "stockBySize": [
+    { "size": "M", "stock": 3 },
+    { "size": "L", "stock": 2 }
+  ]
 }
 
-### 2.2 Crear producto sin token (401)
+### 2.2 crear sin token (401)
 POST {{baseUrl}}/products
 Content-Type: application/json
 
-{ "name": "Gorra", "price": 250, "stock": 10, "size": "U" }
+{ "name": "Gorra", "price": 250, "stock": 10, "stockBySize": [{ "size": "U", "stock": 10 }] }
 
-### 2.3 Listar productos (200)
+### 2.3 tallas suman mas que el stock (400)
+POST {{baseUrl}}/products
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "name": "Gorra", "price": 250, "stock": 5, "stockBySize": [{ "size": "S", "stock": 3 }, { "size": "M", "stock": 3 }] }
+
+### 2.4 listar productos (200)
 GET {{baseUrl}}/products
 
 ###
 @productId = {{createProduct.response.body._id}}
 
-### 2.4 Detalle de producto (200)
+### 2.5 ver producto (200)
 GET {{baseUrl}}/products/{{productId}}
 
-### 2.5 Producto inexistente (404)
+### 2.6 producto que no existe (404)
 GET {{baseUrl}}/products/000000000000000000000000
 
-### 3.1 Crear pedido (201)  el total lo calcula el servidor
+### 3.1 comprar 2 en M (201)
 POST {{baseUrl}}/orders
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "items": [ { "_id": "{{productId}}", "quantity": 2 } ]
+  "items": [ { "_id": "{{productId}}", "size": "M", "quantity": 2 } ]
 }
 
-### 3.2 Pedido con cantidad mayor al stock (400)
+### 3.2 mas de lo que hay (409)
 POST {{baseUrl}}/orders
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "items": [ { "_id": "{{productId}}", "quantity": 999 } ]
+  "items": [ { "_id": "{{productId}}", "size": "M", "quantity": 999 } ]
 }
 
-### 3.3 Mis pedidos (200)
+### 3.3 misma talla repetida, 1 + 1 y solo queda 1 (409)
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "_id": "{{productId}}", "size": "M", "quantity": 1 },
+    { "_id": "{{productId}}", "size": "M", "quantity": 1 }
+  ]
+}
+
+### 3.4 L si alcanza pero M no, no se descuenta nada (409)
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "_id": "{{productId}}", "size": "L", "quantity": 1 },
+    { "_id": "{{productId}}", "size": "M", "quantity": 5 }
+  ]
+}
+
+### 3.5 talla que no tiene (400)
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [ { "_id": "{{productId}}", "size": "XL", "quantity": 1 } ]
+}
+
+### 3.6 el stock debe seguir en 3, M 1 y L 2 (200)
+GET {{baseUrl}}/products/{{productId}}
+
+### 3.7 mis pedidos, solo sale el de la 3.1 (200)
 GET {{baseUrl}}/orders/my-orders
 Authorization: Bearer {{token}}
 
-### ---------- Entregable 2 ----------
-
-### 4.1 Cliente intenta crear un producto (403)
+### 4.1 customer crea producto (403)
 POST {{baseUrl}}/products
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
-{ "name": "Gorra", "price": 250, "stock": 10, "size": "U" }
+{ "name": "Gorra", "price": 250, "stock": 10, "stockBySize": [{ "size": "U", "stock": 10 }] }
 
-### 4.2 Admin edita el producto (200)
+### 4.2 admin edita (200)
 PUT {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
-{ "price": 799, "stock": 8 }
+{ "price": 799, "stock": 8, "stockBySize": [{ "size": "M", "stock": 4 }, { "size": "L", "stock": 4 }] }
 
-### 4.3 Editar con stock negativo (400)
+### 4.3 stock negativo (400)
 PUT {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 { "stock": -5 }
 
-### 4.4 Cliente intenta borrar el producto (403)
+### 4.4 customer borra producto (403)
 DELETE {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{token}}
 
-### 4.5 Admin ve todos los usuarios (200)
+### 4.5 admin ve usuarios (200)
 GET {{baseUrl}}/users
 Authorization: Bearer {{adminToken}}
 
-### 4.6 Cliente intenta ver los usuarios (403)
-GET {{baseUrl}}/users
-Authorization: Bearer {{token}}
-
-### 4.7 Admin cambia el rol del cliente a admin (200)
-PATCH {{baseUrl}}/users/{{login.response.body.user.id}}/role
+### 4.6 admin ve todos los pedidos (200)
+GET {{baseUrl}}/orders
 Authorization: Bearer {{adminToken}}
-Content-Type: application/json
 
-{ "role": "admin" }
-
-### 4.8 Admin intenta cambiar su propio rol (400)
+### 4.7 admin se quita su propio rol (400)
 PATCH {{baseUrl}}/users/{{adminLogin.response.body.user.id}}/role
 Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 { "role": "customer" }
 
-### 4.9 Admin ve todos los pedidos con el cliente que los hizo (200)
-GET {{baseUrl}}/orders
-Authorization: Bearer {{adminToken}}
-
-### 5.1 Buscar por nombre (200)
+### 5.1 buscar hoodie (200)
 GET {{baseUrl}}/products?search=hoodie
 
-### 5.2 Filtrar por talla, precio y existencias, ordenado por precio (200)
+### 5.2 filtros (200)
 GET {{baseUrl}}/products?size=M&minPrice=300&maxPrice=1000&inStock=true&sort=price_asc
 
-### 5.3 Precio mínimo mayor al máximo (400)
+### 5.3 minPrice mayor que maxPrice (400)
 GET {{baseUrl}}/products?minPrice=900&maxPrice=100
 
-### 6.1 Admin borra el producto (200) - va al final porque las pruebas de arriba usan este producto
+### 5.4 buscar "." no regresa todo (200)
+GET {{baseUrl}}/products?search=.
+
+### 5.5 buscar "[" no truena (200)
+GET {{baseUrl}}/products?search=[
+
+### 5.6 busqueda de mas de 50 letras (400)
+GET {{baseUrl}}/products?search=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+### 6.1 hacer admin a carlos (200)
+PATCH {{baseUrl}}/users/{{login.response.body.user.id}}/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "role": "admin" }
+
+### 6.2 carlos entra como admin (200)
+# @name carlosAdmin
+POST {{baseUrl}}/users/login
+Content-Type: application/json
+
+{
+  "email": "carlos@example.com",
+  "password": "secreto123"
+}
+
+###
+@carlosAdminToken = {{carlosAdmin.response.body.token}}
+
+### 6.3 carlos usa su token de admin (200)
+GET {{baseUrl}}/users
+Authorization: Bearer {{carlosAdminToken}}
+
+### 6.4 le quitan el admin a carlos (200)
+PATCH {{baseUrl}}/users/{{login.response.body.user.id}}/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "role": "customer" }
+
+### 6.5 carlos usa el mismo token y ya no puede (403)
+GET {{baseUrl}}/users
+Authorization: Bearer {{carlosAdminToken}}
+
+### 7.1 admin borra el producto (200)
 DELETE {{baseUrl}}/products/{{productId}}
 Authorization: Bearer {{adminToken}}

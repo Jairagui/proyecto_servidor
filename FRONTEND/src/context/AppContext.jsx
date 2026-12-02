@@ -10,7 +10,8 @@ export function AppProvider({ children }) {
   const [cargando, setCargando] = useState(true);
 
   // el carrito se guarda en el navegador para que no se borre al recargar
-  const [carrito, setCarrito] = useState(JSON.parse(localStorage.getItem('carrito') || '[]'));
+  // los que no tienen talla son de antes y ya no sirven
+  const [carrito, setCarrito] = useState(JSON.parse(localStorage.getItem('carrito') || '[]').filter((i) => i.talla));
   const [carritoAbierto, setCarritoAbierto] = useState(false);
 
   // al abrir la pagina, si ya habia token pedimos los datos del usuario
@@ -20,9 +21,9 @@ export function AppProvider({ children }) {
       return;
     }
     api.miPerfil()
-      .then((u) => setUsuario(u))
-      .catch(() => localStorage.removeItem('token'))
-      .finally(() => setCargando(false));
+        .then((u) => setUsuario(u))
+        .catch(() => localStorage.removeItem('token'))
+        .finally(() => setCargando(false));
   }, []);
 
   // cada que cambia el carrito lo guardamos
@@ -48,35 +49,38 @@ export function AppProvider({ children }) {
     setUsuario(null);
   }
 
-  // si el producto ya esta en el carrito solo le sumamos la cantidad
-  function agregarAlCarrito(producto, cantidad) {
-    const existe = carrito.find((i) => i._id === producto._id);
+  // en el carrito cada producto va por talla, el mismo producto en M y en L son dos lineas
+  const esLaMisma = (i, id, talla) => i._id === id && i.talla === talla;
+
+  // si el producto con esa talla ya esta en el carrito solo le sumamos la cantidad
+  function agregarAlCarrito(producto, cantidad, talla) {
+    const existe = carrito.find((i) => esLaMisma(i, producto._id, talla));
     if (existe) {
-      setCarrito(carrito.map((i) => (i._id === producto._id ? { ...i, cantidad: i.cantidad + cantidad } : i)));
+      setCarrito(carrito.map((i) => (esLaMisma(i, producto._id, talla) ? { ...i, cantidad: i.cantidad + cantidad } : i)));
     } else {
-      setCarrito([...carrito, { _id: producto._id, name: producto.name, price: producto.price, cantidad: cantidad }]);
+      setCarrito([...carrito, { _id: producto._id, name: producto.name, price: producto.price, talla: talla, cantidad: cantidad }]);
     }
   }
 
-  function cambiarCantidad(id, cantidad) {
+  function cambiarCantidad(id, talla, cantidad) {
     if (cantidad < 1) return;
-    setCarrito(carrito.map((i) => (i._id === id ? { ...i, cantidad: cantidad } : i)));
+    setCarrito(carrito.map((i) => (esLaMisma(i, id, talla) ? { ...i, cantidad: cantidad } : i)));
   }
 
-  function quitarDelCarrito(id) {
-    setCarrito(carrito.filter((i) => i._id !== id));
+  function quitarDelCarrito(id, talla) {
+    setCarrito(carrito.filter((i) => !esLaMisma(i, id, talla)));
   }
 
   return (
-    <AppContext.Provider
-      value={{
-        usuario, cargando, iniciarSesion, registrarse, cerrarSesion,
-        carrito, setCarrito, carritoAbierto, setCarritoAbierto,
-        agregarAlCarrito, cambiarCantidad, quitarDelCarrito,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+      <AppContext.Provider
+          value={{
+            usuario, cargando, iniciarSesion, registrarse, cerrarSesion,
+            carrito, setCarrito, carritoAbierto, setCarritoAbierto,
+            agregarAlCarrito, cambiarCantidad, quitarDelCarrito,
+          }}
+      >
+        {children}
+      </AppContext.Provider>
   );
 }
 

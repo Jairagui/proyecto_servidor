@@ -509,3 +509,23 @@ td {
     font-size: 70px;
   }
 }
+/* tallas con su cantidad en el form del admin */
+.talla-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.talla-fila .check {
+  width: 60px;
+}
+
+.talla-fila input[type='number'] {
+  width: 110px;
+}
+
+.talla:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}

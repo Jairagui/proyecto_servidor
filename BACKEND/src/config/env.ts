@@ -2,15 +2,16 @@ import 'dotenv/config';
 import { z } from 'zod';
 
 const schema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().default(3000),
   MONGO_URI: z.string().min(1, 'es obligatorio'),
-  JWT_SECRET: z.string().min(16, 'JWT_SECRET '),
+  JWT_SECRET: z.string().min(16, 'debe tener al menos 16 caracteres'),
   JWT_EXPIRES_IN: z.string().default('7d'),
 });
 
 const parsed = schema.safeParse(process.env);
 if (!parsed.success) {
-  console.error('Variables de entorno inválidas (revisa .env.example:');
+  console.error('Variables de entorno inválidas revisa .env.example:');
   parsed.error.issues.forEach((i) => console.error(`- ${i.path.join('.')}: ${i.message}`));
   process.exit(1);
 }

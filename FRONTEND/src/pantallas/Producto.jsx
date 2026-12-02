@@ -9,49 +9,72 @@ export default function Producto() {
   const { usuario, agregarAlCarrito } = useApp();
   const [producto, setProducto] = useState(null);
   const [cantidad, setCantidad] = useState(1);
+  const [talla, setTalla] = useState(null);
   const [error, setError] = useState('');
   const [agregado, setAgregado] = useState(false);
 
   useEffect(() => {
     verProducto(id)
-      .then((p) => setProducto(p))
-      .catch((err) => setError(err.message));
+        .then((p) => setProducto(p))
+        .catch((err) => setError(err.message));
   }, [id]);
 
   // solo lo agrega al carrito, el pedido se hace hasta que lo confirmas en el carrito
   function agregar() {
-    agregarAlCarrito(producto, Number(cantidad));
+    if (!talla) return setError('Elige una talla');
+    if (cantidad < 1 || cantidad > talla.stock) return setError('Solo hay ' + talla.stock + ' en talla ' + talla.size);
+    setError('');
+    agregarAlCarrito(producto, Number(cantidad), talla.size);
     setAgregado(true);
   }
 
-  if (error) return <p className="mensaje error">{error}</p>;
-  if (!producto) return <p>Cargando...</p>;
+  if (!producto) return error ? <p className="mensaje error">{error}</p> : <p>Cargando...</p>;
 
   return (
-    <div className="detalle">
-      <div className="foto">Imagen</div>
+      <div className="detalle">
+        <div className="foto">Imagen</div>
 
-      <div>
-        <Link to="/catalogo" className="nota">Volver al catálogo</Link>
-        <h1>{producto.name}</h1>
-        <p className="nota">{producto.description}</p>
-        <p className="precio grande">{formatoPrecio(producto.price)}</p>
-        <p>Tallas: <strong>{producto.size.join(', ')}</strong></p>
-        <p>{producto.stock > 0 ? producto.stock + ' disponibles' : 'Agotado'}</p>
+        <div>
+          <Link to="/catalogo" className="nota">Volver al catálogo</Link>
+          <h1>{producto.name}</h1>
+          <p className="nota">{producto.description}</p>
+          <p className="precio grande">{formatoPrecio(producto.price)}</p>
+          <p>{producto.stock > 0 ? producto.stock + ' disponibles' : 'Agotado'}</p>
 
-        {producto.stock > 0 && !usuario && (
-          <Link to="/login" className="btn">Inicia sesión para comprar</Link>
-        )}
-
-        {producto.stock > 0 && usuario && usuario.role !== 'admin' && (
-          <div className="fila">
-            <input type="number" min="1" max={producto.stock} value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
-            <button className="btn" onClick={agregar}>Agregar al carrito</button>
+          {/* botones de tallas, las que no tienen stock salen deshabilitadas */}
+          <p>Talla:</p>
+          <div className="tallas-botones">
+            {(producto.stockBySize || []).map((t) => (
+                <button
+                    key={t.size}
+                    type="button"
+                    disabled={t.stock === 0}
+                    className={talla && talla.size === t.size ? 'talla activa' : 'talla'}
+                    onClick={() => {
+                      setTalla(t);
+                      setCantidad(1);
+                    }}
+                >
+                  {t.size}
+                </button>
+            ))}
           </div>
-        )}
+          {talla && <p className="nota">{talla.stock} disponibles en talla {talla.size}</p>}
 
-        {agregado && <p className="mensaje ok">Se agregó al carrito. Para confirmar tu pedido abre el carrito de arriba.</p>}
+          {producto.stock > 0 && !usuario && (
+              <Link to="/login" className="btn">Inicia sesión para comprar</Link>
+          )}
+
+          {producto.stock > 0 && usuario && usuario.role !== 'admin' && (
+              <div className="fila">
+                <input type="number" min="1" max={talla ? talla.stock : 1} value={cantidad} onChange={(e) => setCantidad(e.target.value)} />
+                <button className="btn" onClick={agregar}>Agregar al carrito</button>
+              </div>
+          )}
+
+          {error && <p className="mensaje error">{error}</p>}
+          {agregado && <p className="mensaje ok">Se agregó al carrito. Para confirmar tu pedido abre el carrito de arriba.</p>}
+        </div>
       </div>
-    </div>
   );
 }

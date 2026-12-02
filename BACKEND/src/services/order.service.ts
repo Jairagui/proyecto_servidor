@@ -1,38 +1,62 @@
-import { Types } from 'mongoose';
+import mongoose, { Types } from 'mongoose';
 import { Order } from '../models/order.model';
 import { Product } from '../models/product.model';
 import { HttpError } from '../utils/httpError';
 
 export interface CartItem {
   _id: string;
+  size: string;
   quantity: number;
 }
 
-/**
- * Regla de negocio central: el precio SIEMPRE sale de la base de datos, nunca del cliente.
- * También se valida que el producto exista y que haya stock suficiente.
- */
+// el precio siempre lo sacamos de la bd, no del cliente
+// todo va en una transaccion para que si algo falla no se descuente el stock
 export async function createOrder(userId: string, cart: CartItem[]) {
-  const lines = [];
-
+  // si el mismo producto y talla viene repetido sumamos las cantidades
+  const lineas = new Map<string, CartItem>();
   for (const item of cart) {
-    if (!Types.ObjectId.isValid(item._id)) throw HttpError.badRequest('Id de producto inválido');
-    const product = await Product.findById(item._id);
-    if (!product) throw HttpError.notFound(`Producto no encontrado: ${item._id}`);
-    if (item.quantity > product.stock) {
-      throw HttpError.badRequest(`Stock insuficiente para "${product.name}" (disponible: ${product.stock})`);
-    }
-    lines.push({ _id: String(product._id), name: product.name, price: product.price, quantity: item.quantity });
+    if (!Types.ObjectId.isValid(item._id)) throw HttpError.badRequest(`Id de producto inválido: ${item._id}`);
+    const clave = item._id + '-' + item.size;
+    const yaEsta = lineas.get(clave);
+    if (yaEsta) yaEsta.quantity += item.quantity;
+    else lineas.set(clave, { ...item });
   }
 
-  const total = Math.round(lines.reduce((sum, l) => sum + l.price * l.quantity, 0) * 100) / 100;
+  return mongoose.connection.transaction(async (session) => {
+    const lines = [];
 
-  for (const l of lines) await Product.updateOne({ _id: l._id }, { $inc: { stock: -l.quantity } });
+    for (const { _id, size, quantity } of lineas.values()) {
+      // solo resta si hay stock suficiente en total y en esa talla, si no regresa null
+      const product = await Product.findOneAndUpdate(
+          { _id, stock: { $gte: quantity }, stockBySize: { $elemMatch: { size, stock: { $gte: quantity } } } },
+          { $inc: { stock: -quantity, 'stockBySize.$.stock': -quantity } },
+          { new: true, session },
+      );
 
-  return Order.create({ userId, items: lines, total });
+      if (!product) {
+        const existe = await Product.findById(_id).session(session);
+        if (!existe) throw HttpError.notFound(`Producto no encontrado: ${_id}`);
+
+        const talla = existe.stockBySize.find((t) => t.size === size);
+        if (!talla) throw HttpError.badRequest(`"${existe.name}" no tiene la talla ${size}`);
+
+        throw HttpError.conflict(
+            `Stock insuficiente para "${existe.name}" talla ${size} (pediste ${quantity}, disponible: ${talla.stock})`,
+        );
+      }
+
+      lines.push({ _id, name: product.name, size, price: product.price, quantity });
+    }
+
+    const total = Math.round(lines.reduce((sum, l) => sum + l.price * l.quantity, 0) * 100) / 100;
+
+    // con session se manda como arreglo
+    const [order] = await Order.create([{ userId, items: lines, total }], { session });
+    return order;
+  });
 }
 
 export const getUserOrders = (userId: string) => Order.find({ userId }).sort({ createdAt: -1 });
 
-// Todos los pedidos de la tienda con el nombre y correo del cliente (solo admin)
+// Todos los pedidos de la tienda con el nombre y correo del cliente solo admin
 export const getAllOrders = () => Order.find().sort({ createdAt: -1 }).populate('userId', 'name email');

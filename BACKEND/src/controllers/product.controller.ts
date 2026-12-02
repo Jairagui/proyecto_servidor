@@ -2,18 +2,27 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import * as productService from '../services/product.service';
 
+const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'U'] as const;
+
 const productSchema = z.object({
   name: z.string().trim().min(1, 'El nombre es obligatorio'),
   description: z.string().optional(),
   price: z.coerce.number().min(0, 'El precio no puede ser negativo'),
   stock: z.coerce.number().int().min(0, 'El stock no puede ser negativo'),
-  // El cliente puede mandar "L" o ["S","M"]
-  size: z.union([z.string(), z.array(z.string())]).transform((s) => (Array.isArray(s) ? s : [s])),
+  // cada talla con su cantidad, ej. [{ "size": "M", "stock": 3 }]
+  stockBySize: z
+      .array(
+          z.object({
+            size: z.enum(TALLAS, { message: 'Talla inválida, usa XS, S, M, L, XL o U' }),
+            stock: z.coerce.number().int().min(0, 'La cantidad de una talla no puede ser negativa'),
+          }),
+      )
+      .min(1, 'Elige al menos una talla'),
 });
 
 // Filtros del catálogo: todos son opcionales
 const filterSchema = z.object({
-  search: z.string().optional(),
+  search: z.string().trim().max(50, 'La búsqueda no puede tener más de 50 caracteres').optional(),
   size: z.string().optional(),
   minPrice: z.coerce.number().min(0, 'minPrice no puede ser negativo').optional(),
   maxPrice: z.coerce.number().min(0, 'maxPrice no puede ser negativo').optional(),

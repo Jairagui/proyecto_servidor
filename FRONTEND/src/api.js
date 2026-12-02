@@ -28,6 +28,8 @@ async function peticion(ruta, metodo = 'GET', datos) {
 export const registrar = (datos) => peticion('/users', 'POST', datos);
 export const login = (datos) => peticion('/users/login', 'POST', datos);
 export const miPerfil = () => peticion('/users/me');
+export const editarPerfil = (datos) => peticion('/users/me', 'PUT', datos);
+export const borrarCuenta = () => peticion('/users/me', 'DELETE');
 export const listarUsuarios = () => peticion('/users');
 export const cambiarRol = (id, role) => peticion('/users/' + id + '/role', 'PATCH', { role });
 
@@ -44,10 +46,26 @@ export const crearProducto = (datos) => peticion('/products', 'POST', datos);
 export const editarProducto = (id, datos) => peticion('/products/' + id, 'PUT', datos);
 export const borrarProducto = (id) => peticion('/products/' + id, 'DELETE');
 
+// la foto no se manda como json, se manda como formulario
+export async function subirImagen(id, archivo) {
+  const datos = new FormData();
+  datos.append('image', archivo);
+
+  const res = await fetch(API + '/products/' + id + '/image', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
+    body: datos,
+  });
+  const respuesta = await res.json();
+  if (!res.ok) throw new Error(respuesta.error);
+  return respuesta;
+}
+
 // pedidos
 export const crearPedido = (items) => peticion('/orders', 'POST', { items });
 export const misPedidos = () => peticion('/orders/my-orders');
 export const todosLosPedidos = () => peticion('/orders');
+export const cambiarEstado = (id, status) => peticion('/orders/' + id + '/status', 'PATCH', { status });
 
 // para mostrar el precio con signo de pesos
 export const formatoPrecio = (n) => '$' + n.toLocaleString('es-MX');

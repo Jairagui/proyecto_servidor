@@ -1,16 +1,42 @@
 import { useEffect, useState } from 'react';
-import { misPedidos, formatoPrecio } from '../api';
+import { misPedidos, pagarPedido, cancelarMiPedido, formatoPrecio } from '../api';
 
 // pantalla con los pedidos del usuario que inicio sesion
 export default function MisPedidos() {
     const [pedidos, setPedidos] = useState([]);
     const [error, setError] = useState('');
 
-    useEffect(() => {
+    function cargar() {
         misPedidos()
             .then((data) => setPedidos(data))
             .catch((err) => setError(err.message));
+    }
+
+    useEffect(() => {
+        cargar();
     }, []);
+
+    // lo manda a la pagina de pago de stripe
+    async function pagar(p) {
+        setError('');
+        try {
+            const pago = await pagarPedido(p._id);
+            window.location.href = pago.url;
+        } catch (err) {
+            setError(err.message);
+        }
+    }
+
+    async function cancelar(p) {
+        if (!confirm('¿Cancelar este pedido?')) return;
+        setError('');
+        try {
+            await cancelarMiPedido(p._id);
+        } catch (err) {
+            setError(err.message);
+        }
+        cargar();
+    }
 
     return (
         <div>
@@ -33,6 +59,14 @@ export default function MisPedidos() {
                             </li>
                         ))}
                     </ul>
+
+                    {/* si no lo ha pagado puede pagarlo o cancelarlo */}
+                    {p.status === 'pendiente' && (
+                        <div className="fila">
+                            <button className="btn btn-chico" onClick={() => pagar(p)}>Pagar</button>
+                            <button className="btn btn-chico btn-borde" onClick={() => cancelar(p)}>Cancelar</button>
+                        </div>
+                    )}
                 </div>
             ))}
         </div>

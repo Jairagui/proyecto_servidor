@@ -11,6 +11,10 @@ const schema = z.object({
   CLOUDINARY_CLOUD_NAME: z.string().optional(),
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
+  // llave secreta de stripe sk_test_ para los pagos
+  STRIPE_SECRET_KEY: z.string().optional(),
+  // a donde regresa stripe despues de pagar
+  FRONTEND_URL: z.string().default('http://localhost:5173'),
 });
 
 const parsed = schema.safeParse(process.env);

@@ -20,6 +20,10 @@ const statusSchema = z.object({
     }),
 });
 
+const confirmSchema = z.object({
+    sessionId: z.string().min(1, 'Falta el sessionId de Stripe'),
+});
+
 export async function create(req: Request, res: Response) {
     const { items } = createSchema.parse(req.body);
     const order = await orderService.createOrder(req.user!.id, items);
@@ -38,4 +42,19 @@ export async function changeStatus(req: Request, res: Response) {
     const { status } = statusSchema.parse(req.body);
     const order = await orderService.changeStatus(req.params.id as string, status);
     res.json({ message: 'Estado actualizado', order });
+}
+
+export async function cancelMine(req: Request, res: Response) {
+    const order = await orderService.cancelMine(req.params.id as string, req.user!.id);
+    res.json({ message: 'Pedido cancelado', order });
+}
+
+export async function pay(req: Request, res: Response) {
+    res.json(await orderService.createPayment(req.params.id as string, req.user!.id));
+}
+
+export async function confirmPayment(req: Request, res: Response) {
+    const { sessionId } = confirmSchema.parse(req.body);
+    const order = await orderService.confirmPayment(sessionId, req.user!.id);
+    res.json({ message: 'Pago confirmado', order });
 }

@@ -323,6 +323,53 @@ Content-Type: application/json
 
 { "status": "pagado" }
 
+### 7.8 carlos compra 1 en M (201)
+# @name pedido2
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [ { "_id": "{{productId}}", "size": "M", "quantity": 1 } ]
+}
+
+###
+@orderId2 = {{pedido2.response.body.order._id}}
+
+### 7.9 mandarlo a pagar (200) - abre la url en el navegador y paga con la tarjeta 4242 4242 4242 4242
+# @name pago
+POST {{baseUrl}}/orders/{{orderId2}}/pay
+Authorization: Bearer {{token}}
+
+### 7.10 otro usuario quiere pagarlo (404)
+POST {{baseUrl}}/orders/{{orderId2}}/pay
+Authorization: Bearer {{adminToken}}
+
+### 7.11 confirmar el pago (200 si ya pagaste en la url, 400 si no)
+POST {{baseUrl}}/orders/confirm-payment
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{ "sessionId": "{{pago.response.body.sessionId}}" }
+
+### 7.12 crear otro pedido para cancelarlo (201)
+# @name pedido3
+POST {{baseUrl}}/orders
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [ { "_id": "{{productId}}", "size": "M", "quantity": 1 } ]
+}
+
+### 7.13 carlos cancela su pedido pendiente (200) - la pieza regresa al stock
+PATCH {{baseUrl}}/orders/{{pedido3.response.body.order._id}}/cancel
+Authorization: Bearer {{token}}
+
+### 7.14 pagar un pedido cancelado (400)
+POST {{baseUrl}}/orders/{{pedido3.response.body.order._id}}/pay
+Authorization: Bearer {{token}}
+
 ### 8.1 subir foto (200) - pon cualquier imagen jpg en la carpeta BACKEND con el nombre prueba.jpg
 POST {{baseUrl}}/products/{{productId}}/image
 Authorization: Bearer {{adminToken}}

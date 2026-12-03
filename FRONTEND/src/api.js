@@ -66,6 +66,11 @@ export const crearPedido = (items) => peticion('/orders', 'POST', { items });
 export const misPedidos = () => peticion('/orders/my-orders');
 export const todosLosPedidos = () => peticion('/orders');
 export const cambiarEstado = (id, status) => peticion('/orders/' + id + '/status', 'PATCH', { status });
+export const cancelarMiPedido = (id) => peticion('/orders/' + id + '/cancel', 'PATCH');
+
+// pagos con stripe
+export const pagarPedido = (id) => peticion('/orders/' + id + '/pay', 'POST');
+export const confirmarPago = (sessionId) => peticion('/orders/confirm-payment', 'POST', { sessionId });
 
 // para mostrar el precio con signo de pesos
 export const formatoPrecio = (n) => '$' + n.toLocaleString('es-MX');

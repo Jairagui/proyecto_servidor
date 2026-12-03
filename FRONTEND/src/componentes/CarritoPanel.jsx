@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { crearPedido, formatoPrecio } from '../api';
+import { crearPedido, pagarPedido, formatoPrecio } from '../api';
 import { useApp } from '../context/AppContext';
 
 // panel del carrito que sale del lado derecho
@@ -20,10 +20,18 @@ export default function CarritoPanel() {
     try {
       // al backend solo le mandamos el id, la talla y la cantidad de cada producto
       const items = carrito.map((i) => ({ _id: i._id, size: i.talla, quantity: i.cantidad }));
-      await crearPedido(items);
+      const res = await crearPedido(items);
       setCarrito([]);
       setCarritoAbierto(false);
-      navigate('/mis-pedidos');
+
+      // ya con el pedido creado lo mandamos a pagar a stripe
+      // si falla el pago se queda pendiente y lo puede pagar desde mis pedidos
+      try {
+        const pago = await pagarPedido(res.order._id);
+        window.location.href = pago.url;
+      } catch {
+        navigate('/mis-pedidos');
+      }
     } catch (err) {
       // por ejemplo cuando no hay suficiente stock
       setError(err.message);
@@ -66,7 +74,7 @@ export default function CarritoPanel() {
                   <strong>{formatoPrecio(subtotal)}</strong>
                 </div>
                 {error && <p className="mensaje error">{error}</p>}
-                <button className="btn" onClick={confirmar}>Confirmar pedido</button>
+                <button className="btn" onClick={confirmar}>Confirmar y pagar</button>
               </>
           )}
         </div>

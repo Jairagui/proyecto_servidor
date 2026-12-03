@@ -659,3 +659,30 @@ td {
   justify-content: center;
   margin-top: 20px;
 }
+
+/* pantalla despues de pagar */
+.pago {
+  max-width: 480px;
+  margin: 40px auto;
+}
+
+.pago .panel {
+  padding: 40px;
+}
+
+.pago h1 {
+  margin: 10px 0;
+}
+
+.palomita {
+  width: 70px;
+  height: 70px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: var(--blanco);
+  color: var(--negro);
+  font-size: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

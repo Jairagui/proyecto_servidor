@@ -6,6 +6,8 @@ const orderSchema = new Schema({
   items: [{ _id: String, name: String, size: String, price: Number, quantity: Number }],
   total: { type: Number, required: true },
   status: { type: String, enum: ['pendiente', 'pagado', 'enviado', 'entregado', 'cancelado'], default: 'pendiente' },
+  // id del pago en stripe, sirve para revisar si ya se pago
+  stripeSessionId: { type: String },
   createdAt: { type: Date, default: Date.now },
 });
 

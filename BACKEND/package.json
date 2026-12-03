@@ -1,7 +1,7 @@
 {
   "name": "ecommerce-platform-backend",
   "version": "0.1.0",
-  "description": "API REST de una tienda de ropa en línea (Node.js, Express, TypeScript, MongoDB) - Entregable 1",
+  "description": "API REST de VÉNORA, tienda de ropa en línea (Node.js, Express, TypeScript, MongoDB)",
   "main": "dist/server.js",
   "scripts": {
     "dev": "tsx watch src/server.ts",

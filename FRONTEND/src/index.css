@@ -508,6 +508,13 @@ td {
   .hero h1 {
     font-size: 70px;
   }
+
+  /* la tabla de usuarios se salia de la pantalla, asi se recorre de lado */
+  table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
 }
 
 /* tallas con su cantidad en el form del admin */
